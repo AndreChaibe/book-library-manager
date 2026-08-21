@@ -1,0 +1,51 @@
+# Artefatos de compilação do .NET
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Arquivos gerados pelo .NET e NuGet
+*.dll
+*.exe
+*.pdb
+*.cache
+*.nupkg
+*.snupkg
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+project.assets.json
+project.nuget.cache
+
+# Visual Studio / Visual Studio Code / JetBrains Rider
+.vs/
+.vscode/
+.idea/
+*.sln.iml
+
+# Arquivos de cobertura e testes
+TestResults/
+coverage/
+coverage*.json
+*.coverage
+*.coveragexml
+
+# Configurações locais, segredos e certificados de desenvolvimento
+.env
+.env.*
+!*.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+*.pfx
+*.p12
+
+# Arquivos temporários e logs do sistema
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store
+Thumbs.db

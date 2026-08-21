@@ -1,0 +1,292 @@
+# ============================================================================
+# Gerenciador de Livraria — coleção de testes HTTP
+# ============================================================================
+# Execute no Visual Studio, Rider ou REST Client (VS Code), usando "Send Request".
+#
+# PREPARAÇÃO
+# 1. Inicie a API: dotnet run --launch-profile http
+# 2. A URL padrão é http://localhost:5198.
+# 3. Os dados ficam somente em memória. Reinicie a API e execute as etapas na
+#    ordem abaixo para reproduzir os resultados sem conflitos.
+# 4. A rota do controller é /api/booklist, sempre em minúsculas.
+# 5. Para HTTPS, troque @baseUrl por https://localhost:7123. Caso necessário,
+#    confie no certificado: dotnet dev-certs https --trust
+
+@baseUrl = http://localhost:5198
+@bookListUrl = {{baseUrl}}/api/booklist
+@firstBookId = 101
+@secondBookId = 102
+@notFoundBookId = 99999
+
+###
+
+# 1. CATÁLOGO VAZIO
+# Execute logo após reiniciar a API.
+# Esperado: 404 Not Found
+# Corpo: { "message": "A lista de livros está vazia." }
+GET {{bookListUrl}}
+Accept: application/json
+
+###
+
+# 2. CADASTRO — PRIMEIRO LIVRO VÁLIDO
+# Regras: id positivo e único; título/autor entre 2 e 120 caracteres; gênero
+# permitido; preço > 0; estoque >= 0.
+# Esperado: 201 Created, Location: /api/booklist/101
+# Corpo: { "message": "Livro 'O Hobbit' adicionado com sucesso!" }
+POST {{bookListUrl}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{firstBookId}},
+  "title": "O Hobbit",
+  "author": "J. R. R. Tolkien",
+  "genre": "Fantasia, Aventura",
+  "price": 59.90,
+  "stock": 12
+}
+
+###
+
+# 3. LISTAR LIVROS
+# Esperado: 200 OK e um array com o livro criado na etapa 2.
+GET {{bookListUrl}}
+Accept: application/json
+
+###
+
+# 4. BUSCAR POR ID
+# Esperado: 200 OK e o objeto correspondente ao ID 101.
+GET {{bookListUrl}}/{{firstBookId}}
+Accept: application/json
+
+###
+
+# 5. CADASTRO — SEGUNDO LIVRO VÁLIDO
+# Prepara os casos de conflito na atualização. ID e autor são diferentes.
+# Esperado: 201 Created.
+POST {{bookListUrl}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{secondBookId}},
+  "title": "O Alquimista",
+  "author": "Paulo Coelho",
+  "genre": "Ficção",
+  "price": 37.90,
+  "stock": 18
+}
+
+###
+
+# 6. ATUALIZAÇÃO — DADOS VÁLIDOS
+# O ID na URL identifica o registro. Todo o objeto do corpo substitui o livro
+# salvo; envie todos os campos. Mantemos o ID 101 para os testes seguintes.
+# Esperado: 200 OK, com o objeto atualizado no corpo.
+PUT {{bookListUrl}}/{{firstBookId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{firstBookId}},
+  "title": "O Hobbit: edição revisada",
+  "author": "J. R. R. Tolkien",
+  "genre": "Fantasia, Aventura",
+  "price": 69.90,
+  "stock": 8
+}
+
+###
+
+# 7. REGRA DE NEGÓCIO — ID DUPLICADO
+# O ID 101 já existe.
+# Esperado: 409 Conflict
+# Corpo: { "message": "Cadastro rejeitado! ID já existente." }
+POST {{bookListUrl}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{firstBookId}},
+  "title": "Livro com ID repetido",
+  "author": "Autor Diferente",
+  "genre": "Romance",
+  "price": 25.00,
+  "stock": 1
+}
+
+###
+
+# 8. REGRA DE NEGÓCIO — AUTOR REPETIDO
+# A API permite somente um livro por autor. Alice Walker foi incluída na etapa 5.
+# Esperado: 409 Conflict
+# Corpo: { "message": "Não é possível adicionar livros do mesmo autor." }
+POST {{bookListUrl}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 103,
+  "title": "Outro livro de Alice Walker",
+  "author": "Alice Walker",
+  "genre": "Drama",
+  "price": 30.00,
+  "stock": 2
+}
+
+###
+
+# 9a. NORMALIZAÇÃO DE GÊNERO — CAPITALIZAÇÃO É IGNORADA NO INPUT
+# ValidateGenres normaliza cada gênero (primeira letra maiúscula, resto
+# minúsculo) antes de comparar com o enum ListGenres. Qualquer variação de
+# capitalização enviada é aceita e salva já normalizada.
+# Esperado: 201 Created, com "genre": "Filosofia, Romance" no livro salvo.
+POST {{bookListUrl}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 104,
+  "title": "Livro de Gênero Inválido",
+  "author": "Autor de Teste",
+  "genre": "Ciência",
+  "price": 35.00,
+  "stock": 4
+}
+
+###
+
+# 10. VALIDAÇÃO AUTOMÁTICA DO MODELO
+# [ApiController] valida Data Annotations antes do controller ser chamado.
+# Erros inseridos: ID zero, título curto, autor/gênero vazios, preço zero e
+# estoque negativo.
+# Esperado: 400 Bad Request no formato ProblemDetails, com "errors" por campo.
+POST {{bookListUrl}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 0,
+  "title": "X",
+  "author": "",
+  "genre": "",
+  "price": 0,
+  "stock": -1
+}
+
+###
+
+# 11. BUSCAR ID INEXISTENTE
+# Esperado: 404 Not Found
+# Corpo: { "message": "Livro não encontrado." }
+GET {{bookListUrl}}/{{notFoundBookId}}
+Accept: application/json
+
+###
+
+# 12. ATUALIZAR ID INEXISTENTE
+# Mesmo com corpo válido, o livro 99999 não existe.
+# Esperado: 404 Not Found
+# Corpo: { "message": "Livro não encontrado." }
+PUT {{bookListUrl}}/{{notFoundBookId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{notFoundBookId}},
+  "title": "Livro inexistente",
+  "author": "Autor Inexistente",
+  "genre": "Poesia",
+  "price": 19.90,
+  "stock": 3
+}
+
+###
+
+# 13. ATUALIZAR PARA UM ID JÁ USADO
+# O livro 101 existe, mas o corpo tenta atribuir a ele o ID 102, já usado.
+# Esperado: 409 Conflict
+# Corpo: { "message": "Cadastro rejeitado! ID já existente." }
+PUT {{bookListUrl}}/{{firstBookId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{secondBookId}},
+  "title": "Tentativa de ID duplicado",
+  "author": "J. R. R. Tolkien",
+  "genre": "Fantasia",
+  "price": 50.00,
+  "stock": 1
+}
+
+###
+
+# 14. ATUALIZAR PARA UM AUTOR JÁ CADASTRADO
+# Alice Walker pertence ao livro 102 e não pode ser reutilizada pelo 101.
+# Esperado: 409 Conflict
+# Corpo: { "message": "Autor já possui um livro cadastrado. Só é permitido um autor por livro." }
+PUT {{bookListUrl}}/{{firstBookId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{firstBookId}},
+  "title": "Tentativa de autor duplicado",
+  "author": "Alice Walker",
+  "genre": "Fantasia",
+  "price": 50.00,
+  "stock": 1
+}
+
+###
+
+# 15. GÊNERO INVÁLIDO NA ATUALIZAÇÃO
+# "História" não pertence à enumeração ListGenres; a alteração não ocorre.
+# Esperado: 400 Bad Request.
+PUT {{bookListUrl}}/{{firstBookId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": {{firstBookId}},
+  "title": "Tentativa de gênero inválido",
+  "author": "J. R. R. Tolkien",
+  "genre": "História",
+  "price": 50.00,
+  "stock": 1
+}
+
+###
+
+# 16. EXCLUIR O SEGUNDO LIVRO
+# Esperado: 204 No Content. Respostas 204 não possuem corpo.
+DELETE {{bookListUrl}}/{{secondBookId}}
+Accept: application/json
+
+###
+
+# 17. EXCLUIR LIVRO JÁ REMOVIDO
+# O livro 102 foi excluído na etapa anterior.
+# Esperado: 404 Not Found
+# Corpo: { "message": "Livro não encontrado." }
+DELETE {{bookListUrl}}/{{secondBookId}}
+Accept: application/json
+
+###
+
+# 18. EXCLUIR O PRIMEIRO LIVRO
+# Esperado: 204 No Content.
+DELETE {{bookListUrl}}/{{firstBookId}}
+Accept: application/json
+
+###
+
+# 19. CATÁLOGO VAZIO NOVAMENTE
+# Após as exclusões, a lista volta a ficar vazia.
+# Esperado: 404 Not Found
+# Corpo: { "message": "A lista de livros está vazia." }
+GET {{bookListUrl}}
+Accept: application/json
